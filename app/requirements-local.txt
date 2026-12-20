@@ -1,0 +1,2 @@
+# Hanya untuk mode LOKAL (Whisper dijalankan di mesin sendiri)
+faster-whisper==1.1.0

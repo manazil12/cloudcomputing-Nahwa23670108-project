@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notulen Rapat Otomatis</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 900px; margin: 30px auto; padding: 0 16px; color: #1f2937; }
+  h1 { margin-bottom: 4px; }
+  .sub { color: #6b7280; margin-top: 0; }
+  form { background: #f3f4f6; padding: 20px; border-radius: 10px; display: grid; gap: 12px; }
+  label { font-weight: 600; font-size: 14px; }
+  input, select, button { font-size: 15px; padding: 8px; border-radius: 6px; border: 1px solid #d1d5db; }
+  button { background: #2563eb; color: white; border: none; cursor: pointer; font-weight: 600; }
+  button:disabled { background: #9ca3af; cursor: wait; }
+  .info { font-size: 14px; color: #374151; margin: 16px 0; }
+  .box { white-space: pre-wrap; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px; max-height: 420px; overflow: auto; }
+  h2 { margin-top: 28px; display: flex; justify-content: space-between; align-items: center; }
+  h2 button { font-size: 13px; padding: 6px 10px; }
+  .err { color: #b91c1c; }
+</style>
+</head>
+<body>
+<h1>Notulen Rapat Otomatis</h1>
+<p class="sub">Upload rekaman rapat → transkrip (Whisper) → notulen (LLM lokal)</p>
+
+<form id="f">
+  <div><label>Judul rapat</label><br><input name="judul" style="width:100%" placeholder="Rapat Koordinasi UPT TIK"></div>
+  <div><label>File audio (mp3, wav, m4a, ogg, webm, mp4)</label><br><input type="file" name="file" accept="audio/*,video/mp4" required></div>
+  <div>
+    <label>Bahasa</label>
+    <select name="bahasa">
+      <option value="id">Indonesia</option>
+      <option value="en">English</option>
+      <option value="jw">Jawa</option>
+      <option value="">Deteksi otomatis</option>
+    </select>
+    <label style="margin-left:16px"><input type="checkbox" id="ringkas" checked> Buat notulen dengan LLM</label>
+  </div>
+  <button id="btn">Proses</button>
+</form>
+
+<div id="hasil"></div>
+
+<script>
+const f = document.getElementById('f'), btn = document.getElementById('btn'), hasil = document.getElementById('hasil');
+
+function unduh(nama, isi) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([isi], {type: 'text/plain'}));
+  a.download = nama; a.click();
+}
+
+f.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(f);
+  fd.set('ringkas', document.getElementById('ringkas').checked);
+  btn.disabled = true; btn.textContent = 'Memproses... (bisa beberapa menit)';
+  hasil.innerHTML = '';
+  try {
+    const r = await fetch('/api/notulen', {method: 'POST', body: fd});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || 'Terjadi kesalahan');
+    hasil.innerHTML = `
+      <p class="info">Mode: <b>${d.mode}</b> · Durasi audio: <b>${d.durasi_audio}</b> · Bahasa: <b>${d.bahasa_terdeteksi}</b> ·
+      Transkrip: <b>${d.waktu_transkrip_detik} dtk</b> · Ringkasan: <b>${d.waktu_ringkasan_detik} dtk</b></p>
+      ${d.notulen ? `<h2>Notulen <button id="dn">Unduh</button></h2><div class="box" id="notulen"></div>` : ''}
+      <h2>Transkrip <button id="dt">Unduh</button></h2><div class="box" id="transkrip"></div>`;
+    document.getElementById('transkrip').textContent = d.transkrip;
+    document.getElementById('dt').onclick = () => unduh('transkrip.txt', d.transkrip);
+    if (d.notulen) {
+      document.getElementById('notulen').textContent = d.notulen;
+      document.getElementById('dn').onclick = () => unduh('notulen.txt', d.notulen);
+    }
+  } catch (err) {
+    hasil.innerHTML = `<p class="err">${err.message}</p>`;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Proses';
+  }
+});
+</script>
+</body>
+</html>

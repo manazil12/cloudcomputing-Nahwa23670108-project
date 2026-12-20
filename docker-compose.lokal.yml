@@ -1,0 +1,60 @@
+# ================= MODE LOKAL =================
+# Whisper + LLM dijalankan sendiri, tanpa API cloud.
+# Butuh RAM >= 8 GB. Cocok untuk server lab / PC dosen.
+#
+#   docker compose -f docker-compose.lokal.yml up -d --build
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    environment:
+      # Default Ollama hanya 2048-4096 token: transkrip panjang terpotong diam-diam.
+      # 8192 cukup untuk potongan LLM_CHUNK_CHARS=12000 + prompt + jawaban.
+      - OLLAMA_CONTEXT_LENGTH=8192
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "11434:11434"     # dibuka agar bisa dipakai bersama (lihat README: server LLM kampus)
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  ollama-pull:
+    image: ollama/ollama:latest
+    environment:
+      - OLLAMA_HOST=ollama:11434
+    entrypoint: ["ollama", "pull", "qwen2.5:3b"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build:
+      context: ./app
+      args:
+        INSTALL_LOCAL_STT: "true"
+    container_name: notulen-app
+    ports:
+      - "8000:8000"
+    environment:
+      - STT_PROVIDER=local
+      - WHISPER_MODEL=small            # tiny/base lebih ringan, medium/large-v3 lebih akurat
+      - WHISPER_DEVICE=cpu
+      - WHISPER_COMPUTE_TYPE=int8
+      - LLM_PROVIDER=api
+      - LLM_BASE_URL=http://ollama:11434/v1   # Ollama juga punya endpoint OpenAI-compatible
+      - LLM_MODEL=qwen2.5:3b
+    volumes:
+      - whisper_models:/models
+    depends_on:
+      ollama-pull:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  ollama_data:
+  whisper_models:

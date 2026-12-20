@@ -1,0 +1,17 @@
+# ================= MODE RINGAN (default) =================
+# Hanya 1 container kecil. Whisper & LLM dijalankan di cloud lewat API.
+# Cocok untuk laptop mahasiswa (RAM 4 GB cukup).
+#
+#   cp .env.example .env     # lalu isi API key
+#   docker compose up -d --build
+services:
+  app:
+    build:
+      context: ./app
+      args:
+        INSTALL_LOCAL_STT: "false"
+    container_name: notulen-app
+    ports:
+      - "8000:8000"
+    env_file: .env
+    restart: unless-stopped

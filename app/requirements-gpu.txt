@@ -1,0 +1,5 @@
+# Hanya untuk MODE LOKAL + GPU NVIDIA (docker-compose.gpu.yml)
+# faster-whisper 1.1 (CTranslate2 4.5+) butuh CUDA 12 + cuDNN 9; image python:3.11-slim tidak menyertakannya.
+# Host tetap perlu driver NVIDIA + nvidia-container-toolkit.
+nvidia-cublas-cu12==12.*
+nvidia-cudnn-cu12==9.*
